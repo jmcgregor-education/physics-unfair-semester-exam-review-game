@@ -1,0 +1,902 @@
+<title>Fall Exam Unfair Game</title>
+<meta name="claude:search" content="A Jeopardy-style physics review game for a fall semester exam, covering vectors, 1D and 2D kinematics, Newton's laws, gravitation and circular motion. Teams take turns on a navy and gold quiz board, steal missed questions, give points away and face a hidden win condition, with a wagered Final Round and a solo practice mode. Also called a quiz show, trivia board or exam review game.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a classroom game show, loud but legible on a projector
+   IDEA a TV quiz-show set: lit board, gold numerals, stage-light overlays
+   PICTURE the board itself, full width, tiles numbered 1–4 under punny category headers
+   COLOUR deep navy ground, gold lettering, green/red for right/wrong, ember tiles in Round 2
+   TYPE Bungee display + Archivo text
+   LAYOUT laptop: top bar, scoreboard strip, board filling the rest; phone: stacked, board scrolls inside its frame */
+:root{color-scheme:dark;--bg:#081131;--bg2:#0d1a47;--panel:#12215a;--line:#2b3f86;--gold:#f6c744;--gold2:#ffe39a;--ink:#f4f6ff;--muted:#a9b5e0;--good:#27c26c;--bad:#ff4f61;--warm1:#7b1d12;--warm2:#d9531e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(ellipse at 50% -10%,#1b2f7a 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default}
+input{font:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+h1,h2,h3,.disp{font-family:Bungee,Archivo,sans-serif;font-weight:400;letter-spacing:-.01em;line-height:1.05;margin:0}
+[hidden]{display:none!important}
+.btn{border:2px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 18px;min-height:44px;font-weight:700;transition:transform .08s,background .15s,border-color .15s}
+.btn:hover:not(:disabled){border-color:var(--gold)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn.gold{background:linear-gradient(#ffd967,#e8a91c);color:#2a1a00;border-color:#ffe9a8}
+.btn.gold:hover:not(:disabled){filter:brightness(1.07)}
+.btn.big{font-size:20px;padding:14px 28px;border-radius:14px}
+.btn.ghost{background:transparent}
+.btn.red{background:#5a1420;border-color:#a32c3c}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}
+.btn:disabled{opacity:.45}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),var(--bg2);border:1px solid var(--line);border-radius:18px;padding:20px}
+/* setup */
+.hero{padding-block:clamp(28px,5vw,56px) 12px}
+.hero .ed{color:var(--gold2);font-weight:800;margin:0 0 6px;font-size:17px}
+.hero h1{font-size:clamp(40px,7vw,80px);color:var(--gold);text-shadow:0 3px 0 #8a5a00,0 0 30px rgba(246,199,68,.35)}
+.hero .sub{color:var(--muted);max-width:60ch;margin:12px 0 0;font-size:17px}
+.setupgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;padding-block:18px 48px}
+.setupgrid .wide{grid-column:1/-1}
+.panel h2{font-size:22px;color:var(--gold2);margin-bottom:14px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mode{text-align:left;border:2px solid var(--line);background:var(--panel);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.mode b{font-family:Bungee,sans-serif;font-weight:400;font-size:17px;color:var(--ink)}
+.mode span{color:var(--muted);font-size:14px;line-height:1.35}
+.mode.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(246,199,68,.25) inset}
+.stepper{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.stepper .n{font-family:Bungee,sans-serif;font-size:28px;color:var(--gold);width:1.6em;text-align:center}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.names input,.tname{background:#0a1640;border:1.5px solid var(--line);border-radius:10px;color:var(--ink);padding:9px 12px;font-size:16px;width:100%}
+.names input:focus,.tname:focus{outline:2px solid var(--gold);border-color:transparent}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:#0a1640;border-radius:999px;padding:8px 14px;font-weight:600;font-size:15px;min-height:40px}
+.chip.on{background:var(--gold);color:#2a1a00;border-color:var(--gold)}
+.chip small{opacity:.75;font-weight:400}
+.lineup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.lineup h3{font-size:16px;color:var(--gold);margin-bottom:8px}
+.lineup ul{margin:0;padding-left:18px;color:var(--ink)}
+.lineup li{margin-bottom:4px}
+.lineup li small{color:var(--muted)}
+.note{color:var(--muted);font-size:14px;margin:10px 0 0}
+.startrow{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+/* game */
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:12px}
+.brand{font-family:Bungee,sans-serif;color:var(--gold);font-size:22px;margin-right:auto;white-space:nowrap}
+.rchip{border:1.5px solid var(--gold);color:var(--gold2);border-radius:999px;padding:4px 12px;font-weight:800;font-size:14px;white-space:nowrap}
+.ctrls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ibtn{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--panel);display:grid;place-items:center}
+.ibtn svg{width:22px;height:22px}
+.ibtn.off{opacity:.45}
+.ibtn.off svg .wave{display:none}
+input[type=range]{accent-color:var(--gold);width:110px}
+.banner{display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(90deg,#5b3d00,#a07000,#5b3d00);color:#fff6d6;border-radius:12px;padding:8px 14px;font-weight:800;margin-bottom:10px;text-align:center}
+.banner .disp{font-size:18px;color:#fff}
+.scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.team{border:2px solid var(--line);background:var(--bg2);border-radius:14px;padding:8px 10px 10px;position:relative}
+.team.turn{border-color:var(--gold);box-shadow:0 0 18px rgba(246,199,68,.35)}
+.team .tname{background:transparent;border-color:transparent;padding:2px 4px;font-weight:700}
+.team .tname:hover{border-color:var(--line)}
+.team .sc{font-family:Bungee,sans-serif;font-size:34px;line-height:1;padding:2px 4px;font-variant-numeric:tabular-nums}
+.team .meta{display:flex;justify-content:space-between;gap:6px;color:var(--muted);font-size:13px;padding:0 4px}
+.team .up{color:var(--gold);font-weight:800}
+.team.bump .sc{animation:bump .6s}
+@keyframes bump{30%{transform:scale(1.25);color:var(--gold)}}
+.boardwrap{overflow-x:auto;padding-bottom:24px}
+.board{display:grid;grid-template-columns:repeat(var(--cols),minmax(110px,1fr));gap:10px}
+.cathead{background:linear-gradient(#1a2d78,#10205a);border:2px solid #3450a8;border-radius:12px;padding:10px 8px;min-height:84px;display:grid;place-items:center;text-align:center;font-family:Bungee,sans-serif;font-size:clamp(13px,1.35vw,18px);line-height:1.15;color:#fff}
+.tile{position:relative;border:2px solid #3555b6;border-radius:12px;background:radial-gradient(ellipse at 50% 20%,#2648b8,#132a7a 70%);min-height:clamp(70px,11vh,120px);font-family:Bungee,sans-serif;font-size:clamp(30px,4vw,52px);color:var(--gold);text-shadow:0 3px 0 #6b4500;transition:transform .1s,filter .15s}
+.tile:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.15)}
+.tile:disabled{background:#0b1640;border-color:#1c2b63;color:transparent;text-shadow:none}
+.r2 .cathead{background:linear-gradient(#7a2a12,#4a1409);border-color:#c25a24}
+.r2 .tile{background:radial-gradient(ellipse at 50% 20%,var(--warm2),var(--warm1) 72%);border-color:#f08a3c;color:#ffe9b0;text-shadow:0 3px 0 #4a1000}
+.r2 .tile:disabled{background:#1d0f12;border-color:#3b1d1d}
+.sign{position:absolute;top:6px;right:8px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-family:Archivo,sans-serif;font-weight:800;font-size:22px;line-height:1;text-shadow:none}
+.sign.p{background:var(--good);color:#04260f}
+.sign.m{background:var(--bad);color:#3a0008}
+.endbtn.arm{background:#a32c3c;border-color:#ff8a96}
+/* overlays */
+.ov{position:fixed;inset:0;z-index:20;background:rgba(3,7,24,.88);backdrop-filter:blur(4px);display:grid;place-items:center;padding:max(3vh,12px) max(3vw,12px);overflow-y:auto}
+.qpanel{width:min(1100px,100%);background:linear-gradient(180deg,#14256a,#0b1645);border:2px solid #3a57b8;border-radius:22px;padding:clamp(16px,3vw,34px);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.qhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
+.qhead .cat{font-family:Bungee,sans-serif;color:var(--gold);font-size:18px}
+.tag{border:1.5px solid var(--line);border-radius:999px;padding:3px 10px;font-size:14px;font-weight:700;color:var(--muted);white-space:nowrap}
+.tag.calc{border-color:#4fc3ff;color:#9fdcff}
+.prompt{font-size:clamp(22px,2.9vw,38px);line-height:1.25;font-weight:600;margin:6px 0 18px}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ch{display:flex;gap:12px;align-items:center;text-align:left;border:2px solid #3a57b8;background:#0f1d55;border-radius:14px;padding:12px 16px;min-height:64px;font-size:clamp(17px,1.8vw,24px);font-weight:600}
+.ch .lt{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--gold);color:#2a1a00;font-family:Bungee,sans-serif;font-size:20px}
+.ch:hover:not(:disabled){border-color:var(--gold)}
+.ch.wrong{border-color:var(--bad);background:#3a0d18;opacity:.75}
+.ch.wrong .lt{background:var(--bad);color:#fff}
+.ch.right{border-color:var(--good);background:#0c3a24;box-shadow:0 0 22px rgba(39,194,108,.45)}
+.ch.right .lt{background:var(--good);color:#04260f}
+.ch.static{cursor:default}
+.qfoot{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.who{font-size:20px;font-weight:700}
+.who b{color:var(--gold)}
+.clock{font-family:Bungee,sans-serif;font-size:44px;line-height:1;color:var(--gold);min-width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
+.clock.low{color:var(--bad);animation:pulse 1s infinite}
+.clock.read{color:var(--muted);font-size:28px}
+@keyframes pulse{50%{opacity:.55}}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.msg{font-size:18px;margin:0}
+.msg.good{color:#7ff0ad}.msg.bad{color:#ff98a3}
+.pick{margin-top:16px;padding:16px;border:2px dashed var(--gold);border-radius:16px;background:rgba(246,199,68,.06)}
+.pick h3{font-size:20px;color:var(--gold);margin-bottom:10px}
+.pick .acts .btn{font-size:18px}
+.pts{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:16px}
+.pts .big{font-family:Bungee,sans-serif;font-size:clamp(56px,8vw,96px);line-height:1;animation:pop .5s}
+.pts .big.p{color:var(--good)}.pts .big.m{color:var(--bad)}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}}
+.expl{color:var(--muted);font-size:17px;margin:12px 0 0}
+.stagecard{text-align:center;max-width:900px;width:100%}
+.stagecard h2{font-size:clamp(40px,7vw,88px);color:var(--gold);text-shadow:0 4px 0 #6b4500;animation:pop .6s}
+.stagecard .kick{font-size:20px;color:var(--gold2);font-weight:800;margin:0 0 10px}
+.stagecard p{font-size:19px}
+.cond{font-family:Bungee,sans-serif;font-size:clamp(34px,6vw,72px);color:#fff;margin:14px 0;animation:pop .6s}
+.mystery{font-family:Bungee,sans-serif;font-size:clamp(60px,10vw,120px);color:var(--gold);opacity:.9}
+.changes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left;margin:18px 0}
+.changes div{background:rgba(217,83,30,.15);border:1.5px solid #d9531e;border-radius:12px;padding:12px 14px;font-size:16px}
+.changes b{display:block;color:#ffb27a;margin-bottom:2px}
+.stand{width:100%;border-collapse:collapse;margin:16px 0;font-size:18px}
+.stand th{color:var(--muted);font-weight:600;font-size:14px;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.stand td{padding:8px;border-bottom:1px solid rgba(43,63,134,.5);text-align:left}
+.stand td.n{font-family:Bungee,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stand tr.win td{color:var(--gold)}
+.center{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+/* final */
+.final{padding-block:8px 40px}
+.fcard{text-align:center;padding:clamp(18px,4vw,40px)}
+.fcard .kick{font-family:Bungee,sans-serif;color:var(--gold2);font-size:20px}
+.fcard .topic{font-family:Bungee,sans-serif;font-size:clamp(32px,5vw,60px);color:#fff;margin:12px 0}
+.cap{display:inline-block;border:2px solid var(--gold);border-radius:14px;padding:8px 18px;font-size:20px;font-weight:800;color:var(--gold2);margin-bottom:18px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 22px;text-align:left}
+.steps div{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:14px}
+.steps b{font-family:Bungee,sans-serif;font-weight:400;color:var(--gold);font-size:18px;display:block;margin-bottom:4px}
+.frow{display:grid;grid-template-columns:minmax(120px,1.2fr) 110px auto auto minmax(90px,1fr);gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.frow input{background:#0a1640;border:1.5px solid var(--line);border-radius:10px;color:var(--ink);padding:8px 10px;width:100%;font-size:16px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:#0a1640;padding:8px 12px;min-width:44px;min-height:40px;font-weight:800}
+.seg button.on.r{background:var(--good);color:#04260f}
+.seg button.on.w{background:var(--bad);color:#fff}
+.seg button.on.s{background:var(--gold);color:#2a1a00}
+.out{font-weight:800;text-align:right;white-space:nowrap}
+.coin{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff2b8,#e3a81c 60%,#9a6a00);color:#3a2500;font-weight:900;font-size:22px}
+.coin.spin{animation:flip .25s linear infinite}
+@keyframes flip{50%{transform:scaleX(.08)}}
+.errs{color:#ff98a3;font-weight:700;margin:10px 0 0}
+/* practice */
+.pwrap{max-width:900px}
+.pgroup{margin-bottom:16px}
+.pgroup h3{font-size:15px;color:var(--gold);margin-bottom:8px}
+.prow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.count{font-weight:800;color:var(--gold2)}
+.bar{height:10px;background:#0a1640;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#e8a91c,#ffd967);transition:width .3s}
+.pq .prompt{font-size:clamp(20px,3.4vw,30px)}
+.pq .choices{grid-template-columns:1fr}
+.missed{padding-left:20px}
+.missed li{margin-bottom:10px}
+.missed small{color:var(--muted)}
+.toggle{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--muted)}
+.toggle input{width:20px;height:20px;accent-color:var(--gold)}
+@media(max-width:900px){.setupgrid{grid-template-columns:1fr}.lineup{grid-template-columns:1fr}}
+@media(max-width:700px){.modes{grid-template-columns:1fr}.names{grid-template-columns:1fr}.choices{grid-template-columns:1fr}.changes{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.frow{grid-template-columns:1fr 1fr;row-gap:8px}.frow .tn{grid-column:1/-1}.out{text-align:left}.brand{font-size:18px}.clock{font-size:36px}input[type=range]{width:80px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<main id="setup" class="screen"></main>
+<main id="game" class="screen" hidden>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">The Unfair Game</div>
+      <span class="rchip" id="rchip">Round 1</span>
+      <div class="ctrls">
+        <button class="ibtn" id="sndBtn" data-act="toggleSound" title="Sound on/off" aria-label="Sound on/off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+        <button class="ibtn" id="musBtn" data-act="toggleMusic" title="Final Round music on/off" aria-label="Music on/off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="17" cy="16" r="3" fill="currentColor"/><path class="wave" d="M3 3l0 0"/></svg></button>
+        <input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Volume">
+        <button class="btn sm endbtn" id="endBtn" data-act="endEarly">End game early</button>
+      </div>
+    </div>
+    <div id="banner"></div>
+    <div id="scores" class="scores"></div>
+    <div id="stage"></div>
+  </div>
+</main>
+<main id="practice" class="screen" hidden></main>
+<div id="qmodal" class="ov" hidden></div>
+<div id="ov" class="ov" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rnd(a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
+const LT='ABCD';
+const fmt=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
+
+/* ================= QUESTION BANK =================
+   Q(prompt, [correct, wrong, wrong, wrong], explanation, calc)
+   Order inside each category: Level 1 x3, Level 2 x3, Level 3 x3, Level 4 x3. g = 9.8 m/s². */
+const Q=(p,a,e,c)=>({p,a,e,c:!!c});
+const CATS=[
+{name:"What's Your Vector, Victor?",short:'Scalars & vectors',round:1,q:[
+Q("Which of these is a vector quantity?",["Displacement","Distance","Speed","Time"],"Displacement has both a size and a direction; the others are size only."),
+Q("Which of these is a scalar quantity?",["Mass","Force","Velocity","Acceleration"],"Mass has magnitude only. Force, velocity and acceleration all point somewhere."),
+Q("What two things does every vector have?",["Magnitude and direction","Magnitude and units only","Direction and time","Speed and distance"],"A vector is defined by how much (magnitude) and which way (direction)."),
+Q("You walk 3 m east, then 4 m north. What is the magnitude of your displacement?",["5 m","7 m","1 m","12 m"],"The legs are perpendicular, so use Pythagoras: √(3² + 4²) = 5 m.",1),
+Q("You walk 8 m east, then 3 m west. What are your distance and displacement?",["11 m distance, 5 m east displacement","5 m distance, 11 m east displacement","11 m distance, 11 m east displacement","5 m distance, 5 m east displacement"],"Distance adds every step (8 + 3 = 11 m); displacement is start to finish (8 − 3 = 5 m east).",1),
+Q("Two forces act on a box: 10 N right and 6 N left. What is the resultant force?",["4 N right","16 N right","4 N left","16 N left"],"Opposite vectors subtract: 10 − 6 = 4 N, pointing the way of the larger one.",1),
+Q("A velocity of 20 m/s points 30° above the horizontal. What is its horizontal component?",["17.3 m/s","10.0 m/s","20.0 m/s","11.5 m/s"],"Horizontal = v cos θ = 20 × cos 30° = 17.3 m/s.",1),
+Q("A vector has components x = −6 and y = 8. What is its magnitude?",["10","14","2","48"],"Magnitude = √((−6)² + 8²) = √100 = 10. Signs don't matter once squared.",1),
+Q("Which of these does NOT change a vector?",["Sliding it to a new spot without turning or stretching it","Rotating it 90°","Doubling its length","Reversing its direction"],"A vector is only magnitude and direction, so moving it parallel to itself leaves it unchanged."),
+Q("A plane flies north at 200 km/h in a 50 km/h wind blowing east. What is its speed relative to the ground?",["206 km/h","250 km/h","150 km/h","200 km/h"],"Perpendicular velocities add by Pythagoras: √(200² + 50²) ≈ 206 km/h.",1),
+Q("A vector has x-component +5.0 and y-component −5.0. Which way does it point?",["45° below the +x axis","45° above the +x axis","45° below the −x axis","135° above the +x axis"],"Positive x and negative y put it in the fourth quadrant; equal sizes give 45°.",1),
+Q("Vectors of 6 units and 8 units are added. Which resultant magnitude is impossible?",["15 units","2 units","10 units","14 units"],"The sum ranges from 8 − 6 = 2 (opposite) to 8 + 6 = 14 (same way). 15 is out of range.",1)]},
+
+{name:"Getting Up to Speed",short:'1D kinematics',round:1,q:[
+Q("Velocity is different from speed because velocity includes:",["Direction","Time","Distance","Mass"],"Velocity is the vector version of speed: speed plus a direction."),
+Q("Acceleration is the rate of change of:",["Velocity","Position","Distance","Mass"],"a = Δv / Δt: how quickly velocity changes."),
+Q("What are the SI units of acceleration?",["m/s²","m/s","m²/s","s/m"],"Acceleration is (m/s) per second, which is m/s²."),
+Q("A car travels 150 m in 6.0 s at a steady pace. What is its average speed?",["25 m/s","900 m/s","0.04 m/s","144 m/s"],"Average speed = distance ÷ time = 150 ÷ 6.0 = 25 m/s.",1),
+Q("A runner speeds up from 2 m/s to 8 m/s in 3 s. What is her average acceleration?",["2 m/s²","6 m/s²","3.3 m/s²","18 m/s²"],"a = Δv / Δt = (8 − 2) ÷ 3 = 2 m/s².",1),
+Q("A car moving forward slams on the brakes. Its acceleration points:",["Opposite its velocity","The same way as its velocity","Nowhere — it's zero","Straight up"],"Slowing down means the acceleration points opposite the motion."),
+Q("A car starts from rest and accelerates at 3.0 m/s² for 4.0 s. How far does it travel?",["24 m","12 m","48 m","6 m"],"d = ½at² = ½ × 3.0 × 4.0² = 24 m.",1),
+Q("A bike moving at 12 m/s brakes evenly to a stop in 4.0 s. How far does it travel while braking?",["24 m","48 m","3 m","12 m"],"Average velocity is (12 + 0) ÷ 2 = 6 m/s, so d = 6 × 4.0 = 24 m.",1),
+Q("Can an object have zero velocity and nonzero acceleration at the same instant?",["Yes, like a ball at the top of its flight","No, zero velocity means zero acceleration","Only if it moves in a circle","Only in outer space"],"At the peak a tossed ball is momentarily stopped, but gravity still accelerates it at 9.8 m/s²."),
+Q("A car moving at 20 m/s brakes at −5.0 m/s². How far does it travel before stopping?",["40 m","80 m","4 m","20 m"],"v² = v₀² + 2ad → 0 = 400 + 2(−5)d → d = 40 m.",1),
+Q("You drive 60 km at 60 km/h, then 60 km at 30 km/h. What is your average speed for the whole trip?",["40 km/h","45 km/h","50 km/h","35 km/h"],"Total 120 km in 1 h + 2 h = 3 h, so 120 ÷ 3 = 40 km/h. You can't just average the speeds.",1),
+Q("A car moving in the −x direction is slowing down. What are the signs of its velocity and acceleration?",["v negative, a positive","v negative, a negative","v positive, a negative","v positive, a positive"],"Moving in −x makes v negative; slowing means a points the other way, so a is positive.")]},
+
+{name:"Graph Expectations",short:'Motion graphs',round:1,q:[
+Q("On a position–time graph, the slope tells you the:",["Velocity","Acceleration","Displacement","Distance"],"Slope of x–t is Δx/Δt, which is velocity."),
+Q("On a velocity–time graph, a flat horizontal line above zero means:",["Constant velocity","The object is at rest","Constant nonzero acceleration","The object is speeding up"],"A flat v–t line means velocity isn't changing, so acceleration is zero."),
+Q("A flat horizontal line on a position–time graph means the object is:",["At rest","Moving at constant speed","Accelerating","In free fall"],"Position isn't changing, so the object is standing still."),
+Q("The area under a velocity–time graph gives the:",["Displacement","Acceleration","Velocity","Force"],"Area = velocity × time = displacement."),
+Q("A position–time graph curves upward, getting steeper and steeper. The object is:",["Speeding up","Slowing down","Moving at constant velocity","At rest"],"A steepening x–t slope means velocity keeps increasing."),
+Q("On a velocity–time graph, the slope tells you the:",["Acceleration","Displacement","Position","Distance"],"Slope of v–t is Δv/Δt, which is acceleration."),
+Q("A v–t graph is a straight line from 0 to 12 m/s over 4 s. What is the acceleration?",["3 m/s²","48 m/s²","0.33 m/s²","12 m/s²"],"Slope = 12 ÷ 4 = 3 m/s².",1),
+Q("A v–t graph rises steadily from 0 to 12 m/s over 4 s. What is the displacement during those 4 s?",["24 m","48 m","12 m","3 m"],"Area of the triangle = ½ × 4 × 12 = 24 m.",1),
+Q("On a v–t graph, the line crosses from positive to negative velocity. At the crossing point, the object:",["Stops for an instant and reverses direction","Returns to its starting position","Has zero acceleration","Suddenly speeds up"],"v = 0 at the crossing, and the sign change means it turns around."),
+Q("An object moves at 10 m/s for 3 s, then slows steadily to 0 over the next 2 s. What is its total displacement?",["40 m","50 m","30 m","25 m"],"Rectangle 10 × 3 = 30 m plus triangle ½ × 2 × 10 = 10 m, total 40 m.",1),
+Q("A ball is thrown straight up and caught at the same height. With up as positive, its v–t graph is:",["A straight line sloping down that crosses zero","A V shape that touches zero at the top","A flat horizontal line","An upside-down parabola"],"Acceleration is a constant −9.8 m/s², so the v–t graph is one straight line with negative slope."),
+Q("A v–t graph shows +6 m/s for 4 s, then −6 m/s for 2 s. Where does the object end up compared with its start?",["12 m ahead of the start","36 m ahead","24 m ahead","Back at the start"],"Area above minus area below: 24 m − 12 m = 12 m ahead.",1)]},
+
+{name:"Don't Look Down",short:'Free fall',round:1,q:[
+Q("Ignoring air resistance, a falling object near Earth accelerates at about:",["9.8 m/s² downward","9.8 m/s downward","Zero","More and more as it falls"],"Near Earth's surface, g = 9.8 m/s² downward for every freely falling object."),
+Q("A bowling ball and a tennis ball are dropped from the same height in a vacuum. Which lands first?",["They land at the same time","The bowling ball","The tennis ball","It depends on the height"],"Without air resistance every object falls with the same acceleration, g."),
+Q("At the very top of a ball's upward flight, its velocity is:",["Zero","9.8 m/s upward","9.8 m/s downward","At its maximum"],"It stops for an instant before falling back down."),
+Q("A rock is dropped from rest. How fast is it falling after 2.0 s?",["19.6 m/s","9.8 m/s","4.9 m/s","39.2 m/s"],"v = gt = 9.8 × 2.0 = 19.6 m/s.",1),
+Q("At the top of its flight, a tossed ball's acceleration is:",["9.8 m/s² downward","Zero","9.8 m/s² upward","Undefined"],"Gravity never switches off, so a = g downward even when v = 0."),
+Q("A ball is thrown straight up at 15 m/s. Ignoring air resistance, how fast is it moving when it comes back to the thrower's hand?",["15 m/s","Less than 15 m/s","More than 15 m/s","0 m/s"],"Free-fall motion is symmetric: it returns at the same speed it was launched with."),
+Q("A rock is dropped from rest. How far does it fall in 3.0 s?",["44.1 m","29.4 m","88.2 m","14.7 m"],"d = ½gt² = ½ × 9.8 × 3.0² = 44.1 m.",1),
+Q("A ball is thrown straight up at 19.6 m/s. How long does it take to reach the top?",["2.0 s","4.0 s","1.0 s","19.6 s"],"It loses 9.8 m/s each second: 19.6 ÷ 9.8 = 2.0 s.",1),
+Q("A ball is thrown straight up at 9.8 m/s. How long is it in the air before it returns to the same height?",["2.0 s","1.0 s","4.0 s","9.8 s"],"1.0 s up plus 1.0 s back down = 2.0 s.",1),
+Q("A ball is thrown straight up at 14 m/s. What maximum height does it reach?",["10 m","20 m","1.4 m","7 m"],"h = v² ÷ 2g = 196 ÷ 19.6 = 10 m.",1),
+Q("A stone is dropped from a 78.4 m cliff. How long does it take to reach the bottom?",["4.0 s","8.0 s","2.0 s","16 s"],"t = √(2h/g) = √(156.8 ÷ 9.8) = √16 = 4.0 s.",1),
+Q("Ball A is dropped while ball B is thrown down at 5 m/s from the same height at the same moment. While both fall, the difference in their speeds:",["Stays at 5 m/s","Keeps growing","Shrinks to zero","Doubles every second"],"Both gain 9.8 m/s every second, so the 5 m/s head start never changes.",1)]},
+
+{name:"Launch Break",short:'2D motion & projectiles',round:1,q:[
+Q("For a projectile with no air resistance, the horizontal velocity:",["Stays constant","Increases","Decreases","Becomes zero at the top"],"No horizontal force acts, so horizontal velocity never changes."),
+Q("Throughout a projectile's flight, its acceleration is:",["9.8 m/s² downward","Zero","Upward on the way up","Zero at the top only"],"Gravity is the only force, so a = g downward the whole time."),
+Q("One ball is dropped and another is fired horizontally from the same height at the same moment. Which hits the ground first?",["Both land at the same time","The dropped ball","The fired ball","It depends on the launch speed"],"Horizontal motion doesn't affect vertical motion; both fall the same height from vy = 0."),
+Q("At the top of its path, a projectile launched at an angle has:",["Only horizontal velocity","Zero velocity","Only vertical velocity","Zero acceleration"],"Vertical velocity is zero at the peak, but the horizontal velocity is still there."),
+Q("A ball rolls off a table at 3 m/s and lands 0.5 s later. How far from the table's edge does it land?",["1.5 m","6 m","3.5 m","0.17 m"],"x = vₓt = 3 × 0.5 = 1.5 m.",1),
+Q("Ignoring air resistance, which launch angle gives the longest range on level ground?",["45°","30°","60°","90°"],"Range depends on sin 2θ, which peaks at 2θ = 90°, so θ = 45°."),
+Q("A ball rolls off a table 1.225 m tall. How long does it take to hit the floor?",["0.5 s","0.25 s","1.0 s","0.125 s"],"t = √(2h/g) = √(2.45 ÷ 9.8) = √0.25 = 0.5 s.",1),
+Q("A ball is launched at 20 m/s at 30° above the horizontal. What is its initial vertical velocity?",["10 m/s","17.3 m/s","20 m/s","5 m/s"],"vᵧ = v sin θ = 20 × sin 30° = 10 m/s.",1),
+Q("Two balls are launched at the same speed over level ground, one at 30° and one at 60°. Compared with each other, they have:",["The same range","60° goes twice as far","30° goes twice as far","The same maximum height"],"Complementary angles give equal ranges (sin 60° = sin 120°); the 60° ball goes higher."),
+Q("A ball is launched at 20 m/s at 30° above level ground. How long is it in the air?",["2.04 s","1.02 s","3.53 s","4.08 s"],"vᵧ = 10 m/s; time up = 10 ÷ 9.8 = 1.02 s, so total = 2.04 s.",1),
+Q("A ball is launched at 20 m/s at 30° above level ground. What is its horizontal range?",["35.3 m","17.7 m","40.8 m","20.4 m"],"vₓ = 17.3 m/s × 2.04 s = 35.3 m.",1),
+Q("A plane flying level at 50 m/s drops a package from 490 m up. How far ahead of the drop point does it land (no air resistance)?",["500 m","250 m","490 m","1,000 m"],"Fall time = √(2 × 490 ÷ 9.8) = 10 s, and 50 m/s × 10 s = 500 m.",1)]},
+
+{name:"Newton's Law & Order",short:"Newton's three laws",round:2,q:[
+Q("Newton's First Law is also called the law of:",["Inertia","Acceleration","Action–reaction","Gravitation"],"Objects keep doing what they're doing unless a net force acts: inertia."),
+Q("One newton is equal to:",["1 kg·m/s²","1 kg·m/s","1 kg/s²","1 m/s²"],"From F = ma: kilograms times meters per second squared."),
+Q("Newton's Third Law says forces always come in:",["Equal and opposite pairs","Unequal pairs","Groups of three","Pairs pointing the same way"],"If A pushes on B, B pushes back on A with equal force in the opposite direction."),
+Q("An object's inertia depends on its:",["Mass","Speed","Volume","Height above the ground"],"Mass is the measure of inertia: how hard an object is to speed up, slow down or turn."),
+Q("A hockey puck slides on frictionless ice with no net force on it. It will:",["Keep moving at constant velocity","Slow down and stop","Speed up","Curve to one side"],"First Law: zero net force means no change in velocity."),
+Q("A 2 kg cart has a net force of 10 N on it. What is its acceleration?",["5 m/s²","20 m/s²","0.2 m/s²","12 m/s²"],"a = F/m = 10 ÷ 2 = 5 m/s².",1),
+Q("A truck collides with a small car. Compared with the force on the car, the force on the truck is:",["Exactly equal in size","Larger","Smaller","Zero"],"Third Law pairs are always equal. The car just has less mass, so it accelerates more."),
+Q("An object moves at constant velocity. What is the net force on it?",["Zero","Equal to its weight","In the direction it's moving","Steadily increasing"],"Constant velocity means a = 0, so F_net = 0."),
+Q("The same net force acts on a 1 kg ball and a 4 kg ball. The 1 kg ball's acceleration is:",["4 times as large","4 times smaller","The same","2 times as large"],"a = F/m, so a quarter of the mass gives four times the acceleration."),
+Q("A horse pulls a cart forward, and the cart pulls back on the horse just as hard. Why does the cart still speed up?",["Only forces ON the cart decide its motion, and the horse's pull beats friction on it","The horse pulls a little harder than the cart pulls back","The action and reaction forces cancel, so it moves by inertia","The cart's pull arrives after a short delay"],"Third Law pairs act on different objects, so they never cancel on the cart itself."),
+Q("A book rests on a table. What is the reaction force to Earth pulling down on the book?",["The book pulling up on Earth","The table pushing up on the book","The book pushing down on the table","Friction from the table"],"The partner of 'Earth pulls book' is 'book pulls Earth'. The normal force is a different pair."),
+Q("A 1,200 kg car speeds up from 0 to 20 m/s in 8.0 s. What net force acts on it?",["3,000 N","2,400 N","9,600 N","150 N"],"a = 20 ÷ 8.0 = 2.5 m/s², so F = 1,200 × 2.5 = 3,000 N.",1)]},
+
+{name:"Free Body, Free Mind",short:'Forces, FBDs & friction',round:2,q:[
+Q("What is the weight of a 10 kg object on Earth?",["98 N","10 N","9.8 N","980 N"],"W = mg = 10 × 9.8 = 98 N."),
+Q("The force a surface exerts perpendicular to itself is called the:",["Normal force","Friction force","Tension","Applied force"],"'Normal' means perpendicular; surfaces push straight out from themselves."),
+Q("Friction always acts:",["Along the surface, opposite the motion or attempted motion","In the direction of motion","Straight down","Perpendicular to the surface"],"Friction resists sliding, so it points along the surface against the slip."),
+Q("A box is pushed 30 N to the right while friction pushes 12 N to the left. What is the net force?",["18 N right","42 N right","18 N left","30 N right"],"30 − 12 = 18 N, toward the larger force.",1),
+Q("For the same two surfaces, how does maximum static friction usually compare with kinetic friction?",["Maximum static friction is larger","Kinetic friction is larger","They're always equal","Static friction is always zero"],"It takes more force to start something sliding than to keep it sliding (μs > μk)."),
+Q("A 5 kg box sits at rest on a level floor. What is the normal force on it?",["49 N","5 N","0 N","9.8 N"],"On level ground with no other vertical forces, N = mg = 5 × 9.8 = 49 N."),
+Q("A 10 kg box is pulled across a level floor with 50 N while friction is 20 N. What is its acceleration?",["3 m/s²","5 m/s²","7 m/s²","2 m/s²"],"F_net = 50 − 20 = 30 N; a = 30 ÷ 10 = 3 m/s².",1),
+Q("A 20 kg crate slides across a floor with μk = 0.30. What is the kinetic friction force?",["58.8 N","6 N","196 N","66.7 N"],"f = μkN = 0.30 × (20 × 9.8) = 58.8 N.",1),
+Q("You push down and forward on a lawnmower handle at an angle. Compared with the mower's weight, the normal force from the ground is:",["Greater than its weight","Less than its weight","Equal to its weight","Zero"],"Your push has a downward part, so the ground must push up harder than the weight alone."),
+Q("A 4.0 kg block is pulled with 15 N across a level floor with μk = 0.25. What is its acceleration?",["1.3 m/s²","3.75 m/s²","2.5 m/s²","0.6 m/s²"],"Friction = 0.25 × 39.2 = 9.8 N; net = 15 − 9.8 = 5.2 N; a = 5.2 ÷ 4.0 = 1.3 m/s².",1),
+Q("A 50 kg crate on a level floor needs a 196 N push to start sliding. What is μs?",["0.40","0.25","2.5","4.0"],"μs = f ÷ N = 196 ÷ (50 × 9.8) = 196 ÷ 490 = 0.40.",1),
+Q("A 2.0 kg box is pulled with 10 N at 37° above the horizontal across a frictionless floor. What is its acceleration?",["4.0 m/s²","5.0 m/s²","3.0 m/s²","8.0 m/s²"],"Only the horizontal part speeds it up: 10 cos 37° ≈ 8.0 N; a = 8.0 ÷ 2.0 = 4.0 m/s².",1)]},
+
+{name:"Elevator Pitch",short:'Elevators, ramps & pulleys',round:2,q:[
+Q("A skydiver falling at terminal velocity has:",["Zero net force","Zero velocity","Air resistance smaller than weight","No weight"],"Terminal velocity is constant velocity, so drag balances weight and F_net = 0."),
+Q("You stand on a scale in an elevator moving up at constant speed. The scale reads:",["Your normal weight","More than your weight","Less than your weight","Zero"],"Constant velocity means a = 0, so the normal force equals your weight."),
+Q("A block sits on a ramp. The normal force on the block points:",["Perpendicular to the ramp's surface","Straight up","Straight down","Down the ramp"],"Normal forces are always perpendicular to the surface doing the pushing."),
+Q("An elevator starts moving upward from rest (speeding up). The scale under you reads:",["More than your weight","Less than your weight","Your normal weight","Zero"],"Accelerating upward needs N > mg, so you feel heavier."),
+Q("An elevator's cable snaps and it falls freely. A scale under your feet reads:",["Zero","Double your weight","Your normal weight","Slightly less than normal"],"You and the scale fall together at g, so the scale doesn't push on you at all."),
+Q("As a ramp is tilted more steeply, the normal force on a block resting on it:",["Decreases","Increases","Stays the same","Becomes equal to the weight"],"N = mg cos θ, and cos θ shrinks as θ grows."),
+Q("A 60 kg person rides an elevator accelerating upward at 2.0 m/s². What does the scale read?",["708 N","588 N","468 N","120 N"],"N = m(g + a) = 60 × (9.8 + 2.0) = 708 N.",1),
+Q("A block slides down a frictionless ramp tilted at 30°. What is its acceleration?",["4.9 m/s²","9.8 m/s²","8.5 m/s²","2.5 m/s²"],"a = g sin θ = 9.8 × sin 30° = 4.9 m/s².",1),
+Q("Blocks of 3 kg and 2 kg touch on a frictionless floor. A 10 N push on the 3 kg block moves both. What is their acceleration?",["2 m/s²","3.3 m/s²","5 m/s²","10 m/s²"],"Treat them as one 5 kg system: a = 10 ÷ 5 = 2 m/s².",1),
+Q("A 50 kg person's scale reads 400 N in a moving elevator. What is the elevator's acceleration?",["1.8 m/s² downward","1.8 m/s² upward","8.0 m/s² downward","9.8 m/s² downward"],"N − mg = ma → 400 − 490 = 50a → a = −1.8 m/s² (downward).",1),
+Q("Masses of 3 kg and 1 kg hang on either side of a frictionless pulley. What is the acceleration of the system?",["4.9 m/s²","9.8 m/s²","2.5 m/s²","19.6 m/s²"],"a = (m₁ − m₂)g ÷ (m₁ + m₂) = (2 × 9.8) ÷ 4 = 4.9 m/s².",1),
+Q("A 4 kg block on a frictionless table is tied over a pulley to a hanging 1 kg block. What is the tension in the string?",["7.8 N","9.8 N","39.2 N","2.0 N"],"a = 9.8 ÷ 5 = 1.96 m/s²; tension pulls only the 4 kg block: T = 4 × 1.96 ≈ 7.8 N.",1)]},
+
+{name:"The Gravity of the Situation",short:'Universal gravitation',round:2,q:[
+Q("Who published the Law of Universal Gravitation?",["Isaac Newton","Albert Einstein","Galileo Galilei","Johannes Kepler"],"Newton published it in 1687 in the Principia."),
+Q("Gravitational attraction acts between:",["Any two objects that have mass","Only planets and stars","Only electrically charged objects","Only objects that are touching"],"Every mass attracts every other mass. It's just tiny for everyday objects."),
+Q("An astronaut travels from Earth to the Moon. Her mass:",["Stays the same","Decreases","Increases","Becomes zero"],"Mass is the amount of matter. Her weight changes; her mass doesn't."),
+Q("If the distance between two masses doubles, the gravitational force becomes:",["¼ as large","½ as large","2 times larger","4 times larger"],"Inverse-square law: F ∝ 1/r², so 2× the distance gives 1/4 the force."),
+Q("If one of the two masses doubles, the gravitational force becomes:",["2 times larger","4 times larger","½ as large","¼ as large"],"F ∝ m₁m₂, so doubling one mass doubles the force."),
+Q("Earth pulls on you with a force of 600 N. How hard do you pull on Earth?",["600 N","Almost zero","6,000 N","It depends on your height"],"Third Law: the pull is equal and opposite. Earth just barely accelerates."),
+Q("If the distance between two objects triples, the gravitational force becomes:",["1/9 as large","1/3 as large","3 times larger","9 times larger"],"F ∝ 1/r²: 3² = 9, so 1/9 the force."),
+Q("Both masses double AND the distance between them doubles. The new force is:",["The same as before","2 times larger","4 times larger","½ as large"],"2 × 2 = 4 on top, 2² = 4 on the bottom: 4/4 = 1, so no change.",1),
+Q("Why do astronauts float inside the International Space Station?",["They and the station are in free fall together","There is no gravity in orbit","They are beyond the reach of Earth's gravity","The station's walls block gravity"],"At ISS height gravity is still about 90% as strong. Everything falls around Earth together."),
+Q("Two 1,000 kg masses are 1.0 m apart. What is the gravitational force between them? (G = 6.67×10⁻¹¹ N·m²/kg²)",["6.67×10⁻⁵ N","6.67×10⁻⁸ N","6.67×10⁻¹¹ N","6.67×10⁻² N"],"F = Gm₁m₂/r² = 6.67×10⁻¹¹ × 10⁶ ÷ 1 = 6.67×10⁻⁵ N.",1),
+Q("A planet has the same radius as Earth but 3 times the mass. What is g at its surface?",["29.4 m/s²","9.8 m/s²","3.3 m/s²","88.2 m/s²"],"g = GM/R², so 3× the mass at the same radius gives 3 × 9.8 = 29.4 m/s².",1),
+Q("At a height of one Earth radius above the surface, your weight would be:",["¼ of your surface weight","½ of your surface weight","The same as on the surface","Zero"],"Your distance from Earth's center doubles, so gravity drops to 1/2² = 1/4.")]},
+
+{name:"Going in Circles",short:'Circular motion',round:2,q:[
+Q("In uniform circular motion, the acceleration points:",["Toward the center","Away from the center","Along the direction of motion","Nowhere — it's zero"],"Centripetal means center-seeking: a points toward the center."),
+Q("An object moving in a circle at constant speed is:",["Accelerating, because its direction keeps changing","Not accelerating","Speeding up","Slowing down"],"Velocity is a vector, so a change in direction is an acceleration."),
+Q("The time for one full trip around a circle is called the:",["Period","Frequency","Radius","Tangent"],"Period T = time per revolution. Frequency is revolutions per second."),
+Q("A ball swung on a string moves in a circle. If the string snaps, the ball flies off:",["In a straight line tangent to the circle","Straight outward from the center","In a spiral","Toward the center"],"With no centripetal force it keeps its velocity at that instant, which is tangent to the circle."),
+Q("A car rounds a flat curve. What provides the centripetal force?",["Friction between the tires and the road","The engine","Gravity","Centrifugal force"],"Static friction from the road pushes the tires toward the center of the curve."),
+Q("An object moves at 4 m/s around a circle of radius 2 m. What is its centripetal acceleration?",["8 m/s²","2 m/s²","16 m/s²","32 m/s²"],"a = v²/r = 16 ÷ 2 = 8 m/s².",1),
+Q("A 0.5 kg ball on a string moves at 6 m/s in a horizontal circle of radius 1.5 m. What is the tension (ignore gravity)?",["12 N","2 N","24 N","4.5 N"],"F = mv²/r = 0.5 × 36 ÷ 1.5 = 12 N.",1),
+Q("If an object's speed doubles on the same circle, the centripetal force needed becomes:",["4 times larger","2 times larger","½ as large","The same"],"F = mv²/r depends on v², so 2² = 4 times the force."),
+Q("A wheel makes 120 turns in 60 s. What is its period?",["0.5 s","2 s","120 s","7,200 s"],"T = time ÷ turns = 60 ÷ 120 = 0.5 s.",1),
+Q("A car drives over the top of a hill with a 20 m radius. At what speed do its tires just lose contact with the road?",["14 m/s","20 m/s","196 m/s","9.8 m/s"],"Contact is lost when gravity alone supplies the centripetal force: v = √(gr) = √196 = 14 m/s.",1),
+Q("A 1,000 kg car rounds a flat curve of radius 50 m with μs = 0.5. What is its top speed without skidding?",["15.7 m/s","24.5 m/s","5.0 m/s","25 m/s"],"μmg = mv²/r → v = √(μgr) = √(0.5 × 9.8 × 50) ≈ 15.7 m/s. Mass cancels.",1),
+Q("A point on a merry-go-round 3.0 m from the center makes one turn every 6.28 s. What is its speed?",["3.0 m/s","6.28 m/s","1.0 m/s","18.8 m/s"],"v = 2πr/T = (2π × 3.0) ÷ 6.28 = 3.0 m/s.",1)]}
+];
+const FINALS=[
+{t:"Net force meets kinematics",p:"A 3.0 kg cart starts from rest, pulled by a 12 N force against 3.0 N of friction. How far does it travel in 4.0 s?",a:["24 m","32 m","12 m","48 m"],e:"a = (12 − 3) ÷ 3.0 = 3 m/s², so d = ½ × 3 × 4.0² = 24 m."},
+{t:"Gravity holds the orbit",p:"A satellite circles Earth at 7.2×10⁶ m from Earth's center, where g = 8.0 m/s². What is its orbital speed?",a:["7.6 km/s","57.6 km/s","2.7 km/s","8.9 km/s"],e:"Gravity supplies the centripetal force: g = v²/r, so v = √(8.0 × 7.2×10⁶) ≈ 7,600 m/s."},
+{t:"Projectiles meet vectors",p:"A ball is thrown horizontally at 12 m/s off a 19.6 m tall building. How fast is it moving just before it lands?",a:["23 m/s","31.6 m/s","19.6 m/s","12 m/s"],e:"Fall time is 2.0 s, so vᵧ = 19.6 m/s; speed = √(12² + 19.6²) ≈ 23 m/s."},
+{t:"Ramps in motion",p:"A 70 kg skier starts from rest on a frictionless 30° slope. How fast is she going after 4.0 s?",a:["19.6 m/s","39.2 m/s","34 m/s","9.8 m/s"],e:"a = g sin 30° = 4.9 m/s² (mass doesn't matter), so v = 4.9 × 4.0 = 19.6 m/s."},
+{t:"The loop-de-loop",p:"A 1.0 kg mass on a 0.80 m string swings in a vertical circle, moving at 4.0 m/s at the bottom. What is the tension at the bottom?",a:["29.8 N","20 N","10.2 N","9.8 N"],e:"T − mg = mv²/r → T = 9.8 + (1.0 × 16 ÷ 0.80) = 9.8 + 20 = 29.8 N."},
+{t:"Gravity on Planet X",p:"On Planet X, a rock dropped from rest falls 18 m in 3.0 s. What does a 10 kg astronaut weigh there?",a:["40 N","98 N","60 N","4 N"],e:"18 = ½g(3.0)² gives g = 4.0 m/s², so W = 10 × 4.0 = 40 N."},
+{t:"Braking with Newton",p:"A 1,500 kg car moving at 25 m/s brakes evenly to a stop in 50 m. What is the braking force?",a:["9,375 N","750 N","18,750 N","37,500 N"],e:"a = v² ÷ 2d = 625 ÷ 100 = 6.25 m/s², so F = 1,500 × 6.25 = 9,375 N."},
+{t:"Forces are vectors too",p:"Two forces act on a 5.0 kg object: 30 N east and 40 N north. What is its acceleration?",a:["10 m/s², 53° north of east","14 m/s², 45° north of east","2 m/s², north","10 m/s², 37° north of east"],e:"Net force = √(30² + 40²) = 50 N at tan⁻¹(40/30) = 53° N of E; a = 50 ÷ 5.0 = 10 m/s²."}
+];
+CATS.forEach((c,ci)=>c.q.forEach((q,i)=>{q.id=ci+'-'+i;q.tier=Math.floor(i/3)+1;q.cat=ci;}));
+FINALS.forEach((f,i)=>{f.id='F'+i;f.c=true;});
+const R1=CATS.map((c,i)=>c.round===1?i:-1).filter(i=>i>=0);
+const R2=CATS.map((c,i)=>c.round===2?i:-1).filter(i=>i>=0);
+const COND={high:'Highest score wins',low:'Lowest score wins',zero:'Closest to zero wins'};
+
+/* ================= AUDIO ================= */
+const prefs={sound:true,music:true,vol:0.6};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('ug-audio')||'{}'));}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem('ug-audio',JSON.stringify(prefs));}catch(e){}};
+let ac=null,master=null,musicBus=null;
+const initAudio=()=>{
+  try{
+    if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.connect(ac.destination);musicBus=ac.createGain();musicBus.gain.value=0;musicBus.connect(master);}
+    if(ac.state==='suspended')ac.resume();
+    applyVol();
+  }catch(e){ac=null;}
+};
+const applyVol=()=>{if(master)master.gain.value=prefs.sound?prefs.vol*0.55:0;};
+const live={};
+let practiceSfx=false;
+const sfx=(kind,fn,force)=>{
+  if(!ac)return; if(!prefs.sound&&!force)return;
+  const t=ac.currentTime;
+  if(live[kind]){try{live[kind].gain.cancelScheduledValues(t);live[kind].gain.setTargetAtTime(0,t,0.015);}catch(e){}}
+  const g=ac.createGain();g.connect(force&&!prefs.sound?ac.destination:master);if(force&&!prefs.sound)g.gain.value=0.3;
+  live[kind]=g;fn(g,t);
+};
+const tone=(g,t,f,d,type,v,f2)=>{
+  const o=ac.createOscillator(),e=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);
+  if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  e.gain.setValueAtTime(0.0001,t);e.gain.exponentialRampToValueAtTime(v||0.3,t+0.012);e.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  o.connect(e);e.connect(g);o.start(t);o.stop(t+d+0.05);
+};
+const noise=(g,t,d,v,hp)=>{
+  const len=Math.max(1,Math.floor(ac.sampleRate*d)),b=ac.createBuffer(1,len,ac.sampleRate),ch=b.getChannelData(0);
+  for(let i=0;i<len;i++)ch[i]=Math.random()*2-1;
+  const s=ac.createBufferSource();s.buffer=b;const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=hp||1200;
+  const e=ac.createGain();e.gain.setValueAtTime(v,t);e.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  s.connect(f);f.connect(e);e.connect(g);s.start(t);s.stop(t+d);
+};
+const S={
+  tickSoft:()=>sfx('tick',(g,t)=>tone(g,t,520,0.06,'square',0.05)),
+  tickHard:()=>sfx('tick',(g,t)=>{tone(g,t,1180,0.05,'square',0.13);tone(g,t+0.13,1180,0.05,'square',0.13);}),
+  buzzer:()=>sfx('buzz',(g,t)=>{tone(g,t,140,0.75,'sawtooth',0.22);tone(g,t,148,0.75,'sawtooth',0.18);}),
+  lastChance:()=>sfx('last',(g,t)=>tone(g,t+0.5,700,0.22,'triangle',0.22,560)),
+  chime:(f)=>sfx('ans',(g,t)=>{[784,988,1319].forEach((n,i)=>tone(g,t+i*0.08,n,0.5,'sine',0.22));},f),
+  wrong:(f)=>sfx('ans',(g,t)=>{tone(g,t,110,0.45,'square',0.16);tone(g,t,104,0.45,'square',0.14);},f),
+  ptsUp:()=>sfx('pts',(g,t)=>{[392,523,659,784].forEach((n,i)=>tone(g,t+i*0.09,n,0.35,'triangle',0.22));}),
+  ptsDown:()=>sfx('pts',(g,t)=>{[659,523,415,262].forEach((n,i)=>tone(g,t+i*0.11,n,0.4,'triangle',0.22));}),
+  twist:()=>sfx('big',(g,t)=>{tone(g,t,90,1.4,'sine',0.5,38);noise(g,t,0.9,0.18,400);[220,262,311].forEach((n,i)=>tone(g,t+0.25+i*0.18,n,1.2,'sawtooth',0.07));tone(g,t+0.9,466,1.4,'triangle',0.18);}),
+  coin:()=>sfx('coin',(g,t)=>{let x=0;for(let i=0;i<26;i++){const d=0.035+i*0.0035;tone(g,t+x,i%2?2650:2050,0.03,'triangle',0.08);x+=d;}tone(g,t+x+0.05,1800,0.5,'sine',0.15);}),
+  fanfare:()=>sfx('big',(g,t)=>{const n=[[523,0,.14],[523,.16,.14],[523,.32,.14],[659,.48,.5],[587,1.0,.18],[659,1.2,.18],[784,1.4,.9]];n.forEach(([f,s,d])=>{tone(g,t+s,f,d,'triangle',0.24);tone(g,t+s,f/2,d,'sine',0.12);});}),
+  drumroll:()=>sfx('big',(g,t)=>{for(let i=0;i<44;i++)noise(g,t+i*0.04,0.05,0.04+i*0.004,800);tone(g,t+1.8,70,0.6,'sine',0.5,40);noise(g,t+1.8,0.5,0.3,300);})
+};
+/* original "thinking" bed: D dorian pulse, 100 bpm */
+let mus=null;
+const musicStart=()=>{
+  if(!ac||!prefs.sound||!prefs.music||mus)return;
+  musicBus.gain.cancelScheduledValues(ac.currentTime);musicBus.gain.setValueAtTime(0.0001,ac.currentTime);musicBus.gain.exponentialRampToValueAtTime(0.55,ac.currentTime+0.8);
+  const bass=[146.8,146.8,130.8,174.6],arp=[[293.7,349.2,440,523.3],[293.7,349.2,440,493.9],[261.6,329.6,392,493.9],[349.2,440,523.3,587.3]];
+  const step=0.3;let n=0,next=ac.currentTime+0.05;
+  mus={iv:setInterval(()=>{
+    while(next<ac.currentTime+0.25){
+      const bar=Math.floor(n/8)%4,s=n%8;
+      if(s===0||s===5)tone(musicBus,next,bass[bar],0.5,'triangle',0.22);
+      const ch=arp[bar],idx=[0,2,1,3,2,1,3,2][s];
+      tone(musicBus,next,ch[idx],0.22,'sine',0.09);
+      if(s%2===1)noise(musicBus,next,0.04,0.035,6000);
+      next+=step;n++;
+    }
+  },60)};
+};
+const musicDuck=()=>{if(mus&&ac)musicBus.gain.setTargetAtTime(0.14,ac.currentTime,0.2);};
+const musicStop=()=>{if(!mus)return;clearInterval(mus.iv);mus=null;if(ac){musicBus.gain.cancelScheduledValues(ac.currentTime);musicBus.gain.setTargetAtTime(0.0001,ac.currentTime,0.12);}};
+
+/* ================= TIMERS ================= */
+const timers=new Set();
+const runTimer=(sec,onTick,onEnd)=>{
+  const end=Date.now()+sec*1000;let last=null;
+  const h={stop(){clearInterval(h.iv);timers.delete(h);}};
+  const step=()=>{
+    const rem=Math.max(0,Math.ceil((end-Date.now())/1000-1e-6));
+    if(rem===last)return;last=rem;onTick(rem);
+    if(rem<=10&&rem>=6)S.tickSoft();else if(rem<=5&&rem>=1)S.tickHard();
+    if(rem===0){h.stop();S.buzzer();onEnd&&onEnd();}
+  };
+  h.iv=setInterval(step,100);timers.add(h);step();return h;
+};
+const later=(fn,ms)=>{const h={stop(){clearTimeout(h.t);timers.delete(h);}};h.t=setTimeout(()=>{timers.delete(h);fn();},ms);timers.add(h);return h;};
+const stopAll=()=>{[...timers].forEach(h=>h.stop());};
+
+/* ================= SESSION MEMORY (no repeats) ================= */
+const SEEN=new Set(),LAST={};
+const chooseFrom=(pool,key)=>{
+  const fresh=pool.filter(q=>!SEEN.has(q.id));
+  if(fresh.length)return pick(fresh);
+  const alt=pool.filter(q=>q.id!==LAST[key]);
+  return pick(alt.length?alt:pool);
+};
+const markSeen=(q,key)=>{SEEN.add(q.id);if(key)LAST[key]=q.id;};
+
+/* ================= SETUP ================= */
+const DEFNAMES=['Newtons','Joules','Vectors','Quarks','Photons','Gravitons','Muons'];
+const SET={mode:'classic',n:4,names:DEFNAMES.slice(),classic:R1.slice()};
+const show=id=>{document.querySelectorAll('.screen').forEach(s=>s.hidden=s.id!==id);window.scrollTo(0,0);};
+const renderSetup=()=>{
+  show('setup');
+  const catChips=CATS.map((c,i)=>`<button class="chip ${SET.classic.includes(i)?'on':''}" data-act="cpick" data-i="${i}">${esc(c.name)} <small>· ${esc(c.short)}</small></button>`).join('');
+  const lineup=`<div class="lineup">
+    <div><h3>Round 1 · Describing motion</h3><ul>${R1.map(i=>`<li>${esc(CATS[i].name)} <small>· ${esc(CATS[i].short)}</small></li>`).join('')}</ul></div>
+    <div><h3>Round 2 · Forces & orbits</h3><ul>${R2.map(i=>`<li>${esc(CATS[i].name)} <small>· ${esc(CATS[i].short)}</small></li>`).join('')}</ul></div>
+    <div><h3>Final Round</h3><ul><li>One wagered challenge drawn from ${FINALS.length} multi-step problems</li><li>Point values double in Round 2</li><li>The hidden win condition is revealed after Round 1</li></ul></div></div>`;
+  $('#setup').innerHTML=`
+  <header class="hero"><div class="wrap"><p class="ed">Physics · Fall Semester Exam Review</p><h1>The Unfair Game</h1>
+  <p class="sub">Vectors, 1D and 2D kinematics, Newton's laws, gravitation and circular motion: ${CATS.length*12} board questions across ${CATS.length} categories, plus ${FINALS.length} Final challenges. Use g = 9.8 m/s².</p></div></header>
+  <section class="wrap setupgrid">
+    <div class="panel"><h2>Pick a mode</h2><div class="modes">
+      <button class="mode ${SET.mode==='classic'?'on':''}" data-act="mode" data-m="classic"><b>Classic</b><span>One board, up to 6 categories. The twist lands somewhere in the middle.</span></button>
+      <button class="mode ${SET.mode==='champ'?'on':''}" data-act="mode" data-m="champ"><b>Championship</b><span>Round 1, Round 2 at double stakes, then a wagered Final.</span></button>
+      <button class="mode" data-act="practice"><b>Practice</b><span>One student, no timers. Study on your own, phone friendly.</span></button>
+    </div></div>
+    <div class="panel"><h2>Teams</h2>
+      <div class="stepper"><button class="btn sm" data-act="teams" data-d="-1" aria-label="Fewer teams">−</button><span class="n">${SET.n}</span><button class="btn sm" data-act="teams" data-d="1" aria-label="More teams">+</button><span class="note" style="margin:0">2 to 7 teams</span></div>
+      <div class="names">${Array.from({length:SET.n},(_,i)=>`<input id="tn${i}" data-name="${i}" value="${esc(SET.names[i]||'')}" maxlength="24" aria-label="Team ${i+1} name">`).join('')}</div>
+    </div>
+    <div class="panel wide">${SET.mode==='classic'
+      ?`<h2>Categories for this board</h2><div class="chips">${catChips}</div><p class="note">${SET.classic.length} of 6 picked. Defaults to the Round 1 set (kinematics); swap in Round 2 topics for forces, gravity and circles.</p>`
+      :`<h2>Championship lineup</h2>${lineup}`}</div>
+    <div class="startrow"><button class="btn gold big" data-act="start">Start game</button><button class="btn ghost" data-act="practice">Study on my own</button></div>
+  </section>`;
+};
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.name!=null)SET.names[+t.dataset.name]=t.value;
+  if(t.dataset.team!=null&&G){G.teams[+t.dataset.team].name=t.value||('Team '+(+t.dataset.team+1));SET.names[+t.dataset.team]=t.value;}
+  if(t.id==='vol'){prefs.vol=+t.value;applyVol();savePrefs();}
+});
+
+/* ================= GAME ================= */
+let G=null,QS=null;
+const ACT={};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=ACT[b.dataset.act];if(f)f(b.dataset,b);});
+ACT.mode=d=>{SET.mode=d.m;renderSetup();};
+ACT.teams=d=>{SET.n=Math.max(2,Math.min(7,SET.n+ +d.d));renderSetup();};
+ACT.cpick=d=>{const i=+d.i,k=SET.classic.indexOf(i);if(k>=0){if(SET.classic.length>1)SET.classic.splice(k,1);}else if(SET.classic.length<6)SET.classic.push(i);SET.classic.sort((a,b)=>a-b);renderSetup();};
+ACT.start=()=>{initAudio();newGame();};
+
+const gfn=s=>G.cond==='high'?s:G.cond==='low'?-s:-Math.abs(s);
+const RANGES=[[3,5],[5,8],[8,10],[10,12]];
+const drawVal=(tier,round)=>{const[lo,hi]=RANGES[tier-1].map(x=>x*(round===2?2:1));return(lo+rnd(hi-lo+1))*(Math.random()<.5?-1:1);};
+
+const newGame=()=>{
+  const names=Array.from({length:SET.n},(_,i)=>(SET.names[i]||'').trim()||('Team '+(i+1)));
+  SET.names=names.concat(SET.names.slice(SET.n));
+  G={mode:SET.mode,teams:names.map(n=>({name:n,score:0,correct:0})),turn:rnd(names.length),cond:pick(['high','low','zero']),
+     twistFired:false,round:1,rounds:SET.mode==='champ'?[R1,R2]:[SET.classic.slice()],answered:0,over:false,stage:'board'};
+  buildBoard();
+  if(G.mode==='classic'){const tot=G.board.length*4,lo=Math.ceil(tot*.35),hi=Math.floor(tot*.65);G.twistAt=lo+rnd(hi-lo+1);}
+  show('game');renderGame();
+};
+const buildBoard=()=>{
+  const cats=G.rounds[G.round-1];
+  G.board=cats.map(ci=>[1,2,3,4].map(tier=>{
+    const pool=CATS[ci].q.filter(q=>q.tier===tier),q=chooseFrom(pool,ci+'-'+tier),order=shuffle([0,1,2,3]);
+    return{ci,tier,q,order,correct:order.indexOf(0),val:drawVal(tier,G.round),done:false};
+  }));
+};
+const renderGame=()=>{renderTop();renderScores();if(G.stage==='board')renderBoard();};
+const renderTop=()=>{
+  $('#rchip').textContent=G.mode==='classic'?'Classic':G.stage==='final'?'Final Round':'Round '+G.round;
+  $('#sndBtn').classList.toggle('off',!prefs.sound);$('#musBtn').classList.toggle('off',!prefs.music);$('#vol').value=prefs.vol;
+  $('#banner').innerHTML=G.twistFired?`<div class="banner">Win condition: <span class="disp">${COND[G.cond]}</span></div>`:'';
+};
+const renderScores=(bump)=>{
+  $('#scores').innerHTML=G.teams.map((t,i)=>`<div class="team ${i===G.turn&&!G.over&&G.stage==='board'?'turn':''} ${bump===i?'bump':''}">
+    <input class="tname" data-team="${i}" value="${esc(t.name)}" maxlength="24" aria-label="Team name">
+    <div class="sc">${fmt(t.score)||'0'}</div>
+    <div class="meta"><span>${t.correct} correct</span>${i===G.turn&&!G.over&&G.stage==='board'?'<span class="up">Up now</span>':''}</div></div>`).join('');
+};
+const renderBoard=()=>{
+  const b=G.board,r2=G.mode==='champ'&&G.round===2;
+  let h=`<div class="boardwrap"><div class="board ${r2?'r2':''}" style="--cols:${b.length}">`;
+  h+=b.map(col=>`<div class="cathead">${esc(CATS[col[0].ci].name)}</div>`).join('');
+  for(let t=0;t<4;t++)h+=b.map((col,c)=>{const s=col[t];return`<button class="tile" data-act="open" data-c="${c}" data-t="${t}" ${s.done?'disabled':''} aria-label="${esc(CATS[s.ci].name)} level ${t+1}">${s.done?'':t+1}${r2&&!s.done?`<span class="sign ${s.val>0?'p':'m'}">${s.val>0?'+':'−'}</span>`:''}</button>`;}).join('');
+  $('#stage').innerHTML=h+'</div></div>';
+};
+const nm=i=>esc(G.teams[i].name);
+
+/* ---------- board question ---------- */
+ACT.open=d=>{
+  initAudio();
+  const tile=G.board[+d.c][+d.t];if(tile.done)return;
+  markSeen(tile.q,tile.ci+'-'+tile.tier);
+  QS={tile,attempted:new Set(),current:G.turn,phase:'read',wrong:new Set(),left:5,msg:''};
+  $('#qmodal').hidden=false;renderQ();
+  QS.read=runReadAloud();
+};
+const runReadAloud=()=>{
+  const end=Date.now()+5000;
+  const h={stop(){clearInterval(h.iv);timers.delete(h);}};
+  h.iv=setInterval(()=>{const rem=Math.ceil((end-Date.now())/1000);if(QS.phase!=='read'){h.stop();return;}
+    if(rem<=0){h.stop();startAttempt(QS.tile.q.c?60:20);}else if(rem!==QS.left){QS.left=rem;updClock();}},100);
+  timers.add(h);return h;
+};
+const startAttempt=sec=>{
+  QS.phase='timing';QS.left=sec;renderQ();
+  QS.timer=runTimer(sec,rem=>{QS.left=rem;updClock();},()=>{
+    QS.phase='grace';S.lastChance();QS.msg='Time! Last chance to lock in an answer…';renderQ();
+    QS.grace=later(()=>{if(QS&&QS.phase==='grace')judge(null);},2000);
+  });
+};
+const updClock=()=>{const el=$('#qclock');if(!el)return;
+  if(QS.phase==='read'){el.textContent=QS.left;el.className='clock read';}
+  else{el.textContent=QS.phase==='grace'?'0':QS.left;el.className='clock'+(QS.left<=5?' low':'');}};
+const answerable=()=>QS&&['read','timing','grace'].includes(QS.phase);
+ACT.ans=d=>{if(!answerable())return;const i=+d.i;if(QS.wrong.has(i))return;judge(i);};
+const judge=i=>{
+  stopAll();const team=QS.current,tile=QS.tile;QS.attempted.add(team);
+  if(i===tile.correct){S.chime();QS.phase='pick';QS.right=i;QS.winner=team;G.teams[team].correct++;renderScores();renderQ();return;}
+  S.wrong();if(i!=null)QS.wrong.add(i);
+  QS.msg=i==null?`Time's up for ${nm(team)}.`:`${nm(team)} answered ${LT[i]}. Not it.`;
+  const n=G.teams.length;let nx=-1;
+  for(let k=1;k<n;k++){const c=(team+k)%n;if(!QS.attempted.has(c)){nx=c;break;}}
+  if(nx<0){noOne();return;}
+  QS.stealer=nx;QS.phase='steal';renderQ();
+};
+ACT.steal=()=>{if(!QS||QS.phase!=='steal')return;QS.current=QS.stealer;QS.msg='';startAttempt(10);};
+ACT.stop=()=>{if(!QS||QS.phase!=='steal')return;noOne();};
+const noOne=()=>{
+  stopAll();QS.phase='noone';
+  const v=QS.tile.val;
+  if(G.mode==='champ'&&G.round===2){
+    let best=Infinity,c=[];
+    G.teams.forEach((t,i)=>{const s=G.teams.map(x=>x.score);s[i]+=v;const g=s.map(gfn),sp=Math.max(...g)-Math.min(...g);if(sp<best){best=sp;c=[i];}else if(sp===best)c.push(i);});
+    QS.auto=pick(c);QS.why='the team that keeps the race closest';
+  }else{QS.auto=rnd(G.teams.length);QS.why='a randomly selected team';}
+  renderQ();
+};
+ACT.give=d=>{if(!QS||QS.phase!=='pick')return;award(+d.i);};
+ACT.revealAuto=()=>{if(!QS||QS.phase!=='noone')return;award(QS.auto);};
+const award=r=>{
+  const v=QS.tile.val;G.teams[r].score+=v;v>0?S.ptsUp():S.ptsDown();
+  QS.phase='done';QS.to=r;renderScores(r);renderQ();
+};
+ACT.closeQ=()=>{
+  if(!QS||QS.phase!=='done')return;
+  QS.tile.done=true;G.answered++;G.turn=(G.turn+1)%G.teams.length;QS=null;
+  $('#qmodal').hidden=true;renderGame();progress();
+};
+const renderQ=()=>{
+  const{tile}=QS,q=tile.q,r2=G.mode==='champ'&&G.round===2;
+  const showRight=QS.right!=null||QS.phase==='noone'||(QS.phase==='done'&&QS.right==null);
+  const ch=tile.order.map((oi,k)=>{
+    let cls='ch';if(QS.wrong.has(k))cls+=' wrong';if(showRight&&k===tile.correct)cls+=' right';
+    return`<button class="${cls}" data-act="ans" data-i="${k}" ${answerable()&&!QS.wrong.has(k)?'':'disabled'}><span class="lt">${LT[k]}</span><span>${esc(q.a[oi])}</span></button>`;}).join('');
+  let foot='';
+  const ph=QS.phase;
+  if(ph==='read'||ph==='timing'||ph==='grace'){
+    const isSteal=QS.attempted.size>0;
+    foot=`<div><p class="who">${isSteal?'Steal':'Answering'}: <b>${nm(QS.current)}</b></p>${ph==='read'?'<p class="msg">Read the question aloud. The clock starts on its own.</p>':''}${QS.msg?`<p class="msg bad">${QS.msg}</p>`:''}</div><div class="clock" id="qclock"></div>`;
+  }else if(ph==='steal'){
+    foot=`<div><p class="msg bad">${QS.msg}</p><p class="who">Next up to steal: <b>${nm(QS.stealer)}</b></p></div>
+      <div class="acts"><button class="btn gold big" data-act="steal">Steal: ${nm(QS.stealer)}</button><button class="btn ghost" data-act="stop">Stop — No One Got It</button></div>`;
+  }else if(ph==='pick'){
+    foot=`<div style="width:100%"><p class="msg good">Correct! ${nm(QS.winner)} got it.</p>
+      <div class="pick"><h3>Who gets the points?</h3>${r2?`<p class="msg" style="margin-bottom:10px">This tile is <b style="color:${tile.val>0?'var(--good)':'var(--bad)'}">${tile.val>0?'positive (+)':'negative (−)'}</b>. The size stays hidden.</p>`:'<p class="msg" style="margin-bottom:10px">Decide before you see the value. It could be good or bad.</p>'}
+      <div class="acts">${G.teams.map((t,i)=>`<button class="btn ${i===QS.winner?'gold':''}" data-act="give" data-i="${i}">${nm(i)}${i===QS.winner?' (keep)':''}</button>`).join('')}</div></div></div>`;
+  }else if(ph==='noone'){
+    foot=`<div style="width:100%"><p class="msg bad">${QS.msg?QS.msg+' ':''}No one got it. The correct answer is ${LT[tile.correct]}.</p>
+      <p class="expl">${esc(q.e)}</p>
+      <p class="who" style="margin-top:12px">The points go to ${QS.why}: <b>${nm(QS.auto)}</b></p>
+      <div class="acts" style="margin-top:10px"><button class="btn gold big" data-act="revealAuto">Reveal the points</button></div></div>`;
+  }else if(ph==='done'){
+    const v=tile.val;
+    foot=`<div style="width:100%">${QS.right!=null?'':''}<p class="expl">${esc(q.e)}</p>
+      <div class="pts"><span class="big ${v>0?'p':'m'}">${fmt(v)}</span><span class="who">to <b>${nm(QS.to)}</b></span><span style="margin-left:auto"><button class="btn gold big" data-act="closeQ">Back to the board</button></span></div></div>`;
+  }
+  $('#qmodal').innerHTML=`<div class="qpanel ${r2?'r2':''}" role="dialog" aria-label="Question">
+    <div class="qhead"><span class="cat">${esc(CATS[tile.ci].name)}</span><span class="tag">Level ${tile.tier}</span>${r2?`<span class="tag" style="color:${tile.val>0?'#7ff0ad':'#ff98a3'}">${tile.val>0?'+ tile':'− tile'}</span>`:''}${q.c?'<span class="tag calc">Calculation · 60 s</span>':''}</div>
+    <div class="prompt">${esc(q.p)}</div><div class="choices">${ch}</div><div class="qfoot">${foot}</div></div>`;
+  updClock();
+};
+
+/* ---------- flow between questions ---------- */
+const cleared=()=>G.board.every(c=>c.every(t=>t.done));
+const progress=()=>{
+  const done=cleared();
+  if(G.mode==='classic'){
+    if(!G.twistFired&&G.answered>=G.twistAt){twist(false,()=>{done?boardCleared():hideOv();});return;}
+    if(done)boardCleared();
+  }else if(done){
+    if(G.round===1)stageCard('Round 1 complete','Round 1',`<p>Scores are locked in. Now for the twist…</p>`,null,()=>twist(true));
+    else goFinal();
+  }
+};
+const ov=h=>{const o=$('#ov');o.innerHTML=h;o.hidden=false;};
+const hideOv=()=>{$('#ov').hidden=true;$('#ov').innerHTML='';};
+const stageCard=(title,kick,body,btn,auto)=>{
+  ov(`<div class="stagecard"><p class="kick">${kick}</p><h2>${title}</h2>${body||''}${btn?`<div class="center" style="margin-top:20px">${btn}</div>`:''}</div>`);
+  if(auto)later(auto,2200);
+};
+let afterTwist=null;
+const twist=(champ,then)=>{
+  afterTwist=then||null;G.twistChamp=champ;
+  ov(`<div class="stagecard"><p class="kick">The twist</p><h2>How do you win?</h2><div class="mystery">?</div><p>The win condition was locked in secretly at the start of the game.</p><div class="center" style="margin-top:18px"><button class="btn gold big" data-act="revealTwist">Reveal it</button></div></div>`);
+};
+ACT.revealTwist=()=>{
+  G.twistFired=true;S.twist();renderTop();
+  const champ=G.twistChamp;
+  const changes=champ?`<div class="changes">
+    <div><b>Double stakes</b>Level 1 ±6–10 · Level 2 ±10–16 · Level 3 ±16–20 · Level 4 ±20–24</div>
+    <div><b>Signs are showing</b>Every tile shows green + or red −. The size stays hidden until points are given.</div>
+    <div><b>No more random misses</b>A missed question goes to whichever team keeps the race closest.</div>
+    <div><b>Then the Final</b>One wagered question. Bet up to the cap, pick a sign, and hope.</div></div>`:'<p>Every keep-or-give decision from here on should play to this.</p>';
+  ov(`<div class="stagecard"><p class="kick">The twist</p><div class="cond">${COND[G.cond]}</div>${changes}<div class="center" style="margin-top:12px">
+    <button class="btn gold big" data-act="${champ?'startR2':'afterTwist'}">${champ?'Start Round 2':'Back to the game'}</button></div></div>`);
+};
+ACT.afterTwist=()=>{const f=afterTwist;afterTwist=null;if(f)f();else hideOv();};
+ACT.startR2=()=>{hideOv();G.round=2;buildBoard();renderGame();};
+const boardCleared=()=>stageCard('Board cleared!','That’s every question','',null,()=>showWinner(false));
+
+/* ---------- final round ---------- */
+const goFinal=()=>{
+  G.stage='final';
+  const f=chooseFrom(FINALS,'final');markSeen(f,'final');
+  G.F={q:f,order:shuffle([0,1,2,3]),cap:Math.max(30,...G.teams.map(t=>Math.abs(t.score))),rows:G.teams.map(()=>({w:'',r:null,s:null}))};
+  G.F.correct=G.F.order.indexOf(0);
+  renderGame();finalTopic();
+};
+const finalTopic=()=>{
+  const F=G.F;
+  $('#stage').innerHTML=`<section class="final"><div class="panel fcard"><p class="kick">Final Round</p><div class="topic">${esc(F.q.t)}</div>
+  <div class="cap">Wager cap: ${F.cap} points</div>
+  <div class="steps"><div><b>1 · Wager</b>Write a wager from 0 to ${F.cap} on your whiteboard. Nothing goes in the computer yet.</div>
+  <div><b>2 · Answer</b>When the question appears, write your letter and a + or − on the same board.</div>
+  <div><b>3 · Score</b>Right: your sign is applied to your wager. Wrong: a coin flip picks the sign for you.</div></div>
+  <button class="btn gold big" data-act="finalQ">Wagers are in. Show the question</button></div></section>`;
+};
+ACT.finalQ=()=>{
+  const F=G.F;initAudio();
+  $('#stage').innerHTML=`<section class="final"><div class="qpanel" style="margin:0 auto"><div class="qhead"><span class="cat">Final Round</span><span class="tag">${esc(F.q.t)}</span></div>
+  <div class="prompt">${esc(F.q.p)}</div><div class="choices">${F.order.map((oi,k)=>`<div class="ch static"><span class="lt">${LT[k]}</span><span>${esc(F.q.a[oi])}</span></div>`).join('')}</div>
+  <div class="qfoot"><p class="who">Write your <b>letter</b> and a <b>+ or −</b>.</p><div class="acts"><div class="clock" id="fclock">60</div><button class="btn red" data-act="timesUp">Time's up</button></div></div></div></section>`;
+  musicStart();
+  F.timer=runTimer(60,rem=>{const el=$('#fclock');if(el){el.textContent=rem;el.className='clock'+(rem<=5?' low':'');}if(rem===10)musicDuck();},()=>{musicStop();later(finalResults,900);});
+};
+ACT.timesUp=()=>{if(G.F.timer)G.F.timer.stop();musicStop();finalResults();};
+const finalResults=()=>{
+  const F=G.F;if(F.shown)return;F.shown=true;
+  $('#stage').innerHTML=`<section class="final"><div class="qpanel" style="margin:0 auto"><div class="qhead"><span class="cat">Final Round · Results</span><span class="tag">Cap ${F.cap}</span></div>
+  <div class="prompt" style="font-size:clamp(18px,2vw,24px)">${esc(F.q.p)}</div>
+  <div class="choices">${F.order.map((oi,k)=>`<div class="ch static ${k===F.correct?'right':''}"><span class="lt">${LT[k]}</span><span>${esc(F.q.a[oi])}</span></div>`).join('')}</div>
+  <p class="expl">${esc(F.q.e)}</p><div id="frows" style="margin-top:14px"></div><p class="errs" id="ferr"></p>
+  <div class="acts" style="margin-top:12px"><button class="btn gold big" id="fapply" data-act="finalApply">Flip coins & apply scores</button></div></div></section>`;
+  renderFrows();
+};
+const renderFrows=()=>{
+  const F=G.F;
+  $('#frows').innerHTML=F.rows.map((r,i)=>`<div class="frow"><b class="tn">${nm(i)}</b>
+    <input type="number" min="0" max="${F.cap}" inputmode="numeric" id="fw${i}" data-fw="${i}" value="${esc(r.w)}" placeholder="Wager" aria-label="${nm(i)} wager">
+    <span class="seg"><button class="r ${r.r===true?'on':''}" data-act="fset" data-i="${i}" data-k="r" data-v="1">Right</button><button class="w ${r.r===false?'on':''}" data-act="fset" data-i="${i}" data-k="r" data-v="0">Wrong</button></span>
+    <span class="seg"><button class="s ${r.s===1?'on':''}" data-act="fset" data-i="${i}" data-k="s" data-v="1" aria-label="plus">+</button><button class="s ${r.s===-1?'on':''}" data-act="fset" data-i="${i}" data-k="s" data-v="-1" aria-label="minus">−</button></span>
+    <span class="out" id="fo${i}">${r.out||''}</span></div>`).join('');
+};
+document.addEventListener('input',e=>{if(e.target.dataset.fw!=null&&G&&G.F)G.F.rows[+e.target.dataset.fw].w=e.target.value;});
+ACT.fset=d=>{const r=G.F.rows[+d.i];if(G.F.applied)return;if(d.k==='r')r.r=d.v==='1';else r.s=+d.v;renderFrows();};
+ACT.finalApply=()=>{
+  const F=G.F;if(F.applied)return;const errs=[];
+  F.rows.forEach((r,i)=>{const w=r.w===''?NaN:+r.w;const p=[];
+    if(!Number.isFinite(w)||w<0||Math.floor(w)!==w)p.push('wager missing');else if(w>F.cap)p.push('wager over the cap');
+    if(r.r==null)p.push('not marked right/wrong');if(r.r===true&&r.s==null)p.push('missing + or −');
+    if(p.length)errs.push(`${G.teams[i].name}: ${p.join(', ')}`);});
+  if(errs.length){$('#ferr').textContent='Check these first — '+errs.join(' · ');return;}
+  $('#ferr').textContent='';F.applied=true;$('#fapply').disabled=true;
+  const wrong=F.rows.map((r,i)=>r.r?null:i).filter(i=>i!=null);
+  wrong.forEach(i=>{$('#fo'+i).innerHTML='<span class="coin spin">?</span>';});
+  if(wrong.length)S.coin();
+  later(()=>{
+    F.rows.forEach((r,i)=>{
+      if(!r.r)r.s=Math.random()<.5?1:-1;else G.teams[i].correct++;
+      const delta=r.s*+r.w;G.teams[i].score+=delta;
+      r.out=(r.r?'':`<span class="coin">${r.s>0?'+':'−'}</span> `)+`<span style="color:${delta>=0?'var(--good)':'var(--bad)'}">${fmt(delta)||'0'}</span>`;
+    });
+    renderFrows();renderScores();S.ptsUp();
+    later(()=>showWinner(false),3200);
+  },wrong.length?2000:300);
+};
+
+/* ---------- winner, ties, showdown ---------- */
+ACT.endEarly=(d,b)=>{
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Click again to end';later(()=>{b.classList.remove('arm');b.textContent='End game early';},3000);return;}
+  b.classList.remove('arm');b.textContent='End game early';showWinner(true);
+};
+const standings=(hi)=>{
+  const order=G.teams.map((t,i)=>i).sort((a,b)=>gfn(G.teams[b].score)-gfn(G.teams[a].score));
+  return`<div class="scroll"><table class="stand"><thead><tr><th>Team</th><th>Score</th><th>Correct answers</th></tr></thead><tbody>${order.map(i=>`<tr class="${hi.includes(i)?'win':''}"><td>${nm(i)}</td><td class="n">${fmt(G.teams[i].score)||'0'}</td><td class="n">${G.teams[i].correct}</td></tr>`).join('')}</tbody></table></div>`;
+};
+const endBtns=`<div class="center" style="margin-top:8px"><button class="btn gold" data-act="again">New game, same teams</button><button class="btn" data-act="change">Change teams</button><button class="btn ghost" data-act="practice">Study on my own</button></div>`;
+const showWinner=early=>{
+  stopAll();musicStop();$('#qmodal').hidden=true;QS=null;G.over=true;renderGame();
+  const best=Math.max(...G.teams.map(t=>gfn(t.score)));const w=G.teams.map((t,i)=>gfn(t.score)===best?i:-1).filter(i=>i>=0);
+  const note=G.twistFired?'':`<p class="msg" style="color:var(--gold2)">The twist never got revealed in time. The secret condition was locked in from the start.</p>`;
+  G.tied=w;
+  if(w.length===1){S.fanfare();winnerCard(w,`${early?'Game ended early. ':''}`,note);}
+  else{S.drumroll();
+    ov(`<div class="stagecard"><p class="kick">${early?'Game ended early · ':''}${COND[G.cond]}</p>${note}<h2>It's a tie!</h2><p>${w.map(nm).join(' and ')} are level.</p>
+    <div class="center" style="margin:16px 0"><button class="btn gold big" data-act="showdown">Sudden-death showdown</button><button class="btn big" data-act="mostCorrect">Most correct answers</button></div>${standings(w)}${endBtns}</div>`);}
+};
+const winnerCard=(w,pre,note)=>{
+  ov(`<div class="stagecard"><p class="kick">${pre}${COND[G.cond]}</p>${note||''}<h2>${w.length===1?nm(w[0])+' wins!':'Shared win!'}</h2>${w.length>1?`<p>${w.map(nm).join(' and ')} share the title.</p>`:''}${standings(w)}${endBtns}</div>`);
+};
+ACT.mostCorrect=()=>byCorrect(G.tied,'Tie broken by most correct answers. ');
+const byCorrect=(ids,pre)=>{const m=Math.max(...ids.map(i=>G.teams[i].correct));const w=ids.filter(i=>G.teams[i].correct===m);
+  if(w.length===1)S.fanfare();winnerCard(w,pre+(w.length>1?'Still tied on correct answers. ':''),'');};
+let SD=null;
+const sdPick=()=>{
+  for(const tier of[4,3]){const pool=[];CATS.forEach(c=>c.q.forEach(q=>{if(q.tier===tier&&!SEEN.has(q.id))pool.push(q);}));if(pool.length)return pick(pool);}
+  return null;
+};
+ACT.showdown=()=>{SD={ids:G.tied.slice()};sdNext();};
+const sdNext=()=>{
+  stopAll();const q=sdPick();
+  if(!q){byCorrect(SD.ids,'No fresh showdown questions left, so it goes to most correct answers. ');return;}
+  markSeen(q,q.cat+'-'+q.tier);SD.q=q;SD.order=shuffle([0,1,2,3]);SD.correct=SD.order.indexOf(0);SD.revealed=false;SD.marks={};
+  sdRender();
+  SD.timer=runTimer(30,rem=>{const el=$('#sdclock');if(el){el.textContent=rem;el.className='clock'+(rem<=5?' low':'');}},()=>{});
+};
+const sdRender=()=>{
+  const q=SD.q;
+  ov(`<div class="qpanel"><div class="qhead"><span class="cat">Sudden-death showdown</span><span class="tag">${SD.ids.map(nm).join(' vs ')}</span><span class="tag">${esc(CATS[q.cat].name)} · Level ${q.tier}</span></div>
+  <div class="prompt">${esc(q.p)}</div><div class="choices">${SD.order.map((oi,k)=>`<div class="ch static ${SD.revealed&&k===SD.correct?'right':''}"><span class="lt">${LT[k]}</span><span>${esc(q.a[oi])}</span></div>`).join('')}</div>
+  ${SD.revealed?`<p class="expl">${esc(q.e)}</p><div style="margin-top:12px">${SD.ids.map(i=>`<div class="frow" style="grid-template-columns:minmax(0,1fr) auto"><b>${nm(i)}</b><span class="seg"><button class="r ${SD.marks[i]===true?'on':''}" data-act="sdm" data-i="${i}" data-v="1">Right</button><button class="w ${SD.marks[i]===false?'on':''}" data-act="sdm" data-i="${i}" data-v="0">Wrong</button></span></div>`).join('')}</div>`:''}
+  <div class="qfoot"><p class="who">${SD.revealed?'Mark each team, then resolve.':'Teams write their letter.'}</p><div class="acts">
+  ${SD.revealed?`<button class="btn gold" data-act="sdResolve" ${SD.ids.every(i=>SD.marks[i]!=null)?'':'disabled'}>Resolve</button>`:`<div class="clock" id="sdclock">30</div><button class="btn gold" data-act="sdReveal">Reveal answer</button>`}
+  <button class="btn ghost" data-act="sdCorrect">Use correct answers</button></div></div></div>`);
+};
+ACT.sdReveal=()=>{stopAll();SD.revealed=true;sdRender();};
+ACT.sdm=d=>{SD.marks[+d.i]=d.v==='1';sdRender();};
+ACT.sdCorrect=()=>{stopAll();byCorrect(SD.ids,'Showdown called; decided by most correct answers. ');};
+ACT.sdResolve=()=>{
+  const right=SD.ids.filter(i=>SD.marks[i]);
+  if(right.length===1){S.fanfare();winnerCard(right,'Won the sudden-death showdown. ','');return;}
+  if(right.length>0&&right.length<SD.ids.length)SD.ids=right;
+  sdNext();
+};
+ACT.again=()=>{hideOv();newGame();};
+ACT.change=()=>{hideOv();stopAll();G=null;renderSetup();};
+
+/* ---------- top bar ---------- */
+ACT.toggleSound=()=>{initAudio();prefs.sound=!prefs.sound;applyVol();if(!prefs.sound)musicStop();savePrefs();renderTop();};
+ACT.toggleMusic=()=>{prefs.music=!prefs.music;if(!prefs.music)musicStop();savePrefs();renderTop();};
+
+/* ================= PRACTICE ================= */
+const P={cats:new Set(CATS.map((c,i)=>i)),finals:true,levels:new Set([1,2,3,4]),shuf:true,list:[],i:0,score:0,missed:[],answered:false};
+const pPool=()=>{const l=[];CATS.forEach((c,ci)=>{if(P.cats.has(ci))c.q.forEach(q=>{if(P.levels.has(q.tier))l.push(q);});});if(P.finals)FINALS.forEach(f=>l.push(f));return l;};
+ACT.practice=()=>{hideOv();stopAll();musicStop();$('#qmodal').hidden=true;renderPick();};
+const renderPick=()=>{
+  show('practice');
+  const chip=i=>`<button class="chip ${P.cats.has(i)?'on':''}" data-act="pcat" data-i="${i}">${esc(CATS[i].name)} <small>· ${esc(CATS[i].short)}</small></button>`;
+  $('#practice').innerHTML=`<div class="wrap pwrap" style="padding-block:24px 48px">
+  <div class="top" style="padding:0 0 12px"><div class="brand">Study on my own</div><button class="btn sm ghost" data-act="pback">Back to game setup</button></div>
+  <div class="panel">
+  <div class="pgroup"><h3>Round 1 · Describing motion</h3><div class="chips">${R1.map(chip).join('')}</div></div>
+  <div class="pgroup"><h3>Round 2 · Forces & orbits</h3><div class="chips">${R2.map(chip).join('')}</div></div>
+  <div class="pgroup"><h3>Challenge</h3><div class="chips"><button class="chip ${P.finals?'on':''}" data-act="pfin">Final challenge questions <small>· mixed topics</small></button></div></div>
+  <div class="pgroup"><h3>Levels</h3><div class="chips">${[1,2,3,4].map(l=>`<button class="chip ${P.levels.has(l)?'on':''}" data-act="plev" data-l="${l}">Level ${l}</button>`).join('')}</div></div>
+  <div class="prow"><button class="btn sm" data-act="pall">Select all</button><button class="btn sm" data-act="pclear">Clear</button>
+  <label class="toggle"><input type="checkbox" id="pshuf" ${P.shuf?'checked':''}> Shuffle</label>
+  <label class="toggle"><input type="checkbox" id="psnd" ${practiceSfx?'checked':''}> Chimes</label></div>
+  <div class="prow"><span class="count">${pPool().length} questions match</span><button class="btn gold big" data-act="pstart" ${pPool().length?'':'disabled'}>Start</button></div>
+  </div></div>`;
+};
+document.addEventListener('change',e=>{if(e.target.id==='pshuf')P.shuf=e.target.checked;if(e.target.id==='psnd'){practiceSfx=e.target.checked;if(practiceSfx)initAudio();}});
+ACT.pcat=d=>{const i=+d.i;P.cats.has(i)?P.cats.delete(i):P.cats.add(i);renderPick();};
+ACT.pfin=()=>{P.finals=!P.finals;renderPick();};
+ACT.plev=d=>{const l=+d.l;P.levels.has(l)?P.levels.delete(l):P.levels.add(l);renderPick();};
+ACT.pall=()=>{CATS.forEach((c,i)=>P.cats.add(i));P.finals=true;P.levels=new Set([1,2,3,4]);renderPick();};
+ACT.pclear=()=>{P.cats.clear();P.finals=false;renderPick();};
+ACT.pback=()=>renderSetup();
+const pBegin=list=>{P.list=(P.shuf?shuffle(list):list).map(q=>({q,order:shuffle([0,1,2,3])}));P.i=0;P.score=0;P.missed=[];P.answered=false;renderPQ();};
+ACT.pstart=()=>pBegin(pPool());
+const renderPQ=()=>{
+  const it=P.list[P.i],q=it.q,c=it.order.indexOf(0),tag=q.cat!=null?`${esc(CATS[q.cat].name)} · Level ${q.tier}`:`Final challenge · ${esc(q.t)}`;
+  $('#practice').innerHTML=`<div class="wrap pwrap pq" style="padding-block:20px 48px">
+  <div class="top" style="padding:0 0 10px"><div class="brand">Study on my own</div><button class="btn sm ghost" data-act="practice">Pick new topics</button></div>
+  <div class="bar"><i style="width:${(P.i+(P.answered?1:0))/P.list.length*100}%"></i></div>
+  <p class="note" style="margin:8px 0 14px">Question ${P.i+1} of ${P.list.length} · Score ${P.score}</p>
+  <div class="qpanel"><div class="qhead"><span class="tag">${tag}</span></div><div class="prompt">${esc(q.p)}</div>
+  <div class="choices">${it.order.map((oi,k)=>{let cls='ch';if(P.answered){if(k===c)cls+=' right';else if(k===P.picked)cls+=' wrong';}
+    return`<button class="${cls}" data-act="pans" data-i="${k}" ${P.answered?'disabled':''}><span class="lt">${LT[k]}</span><span>${esc(q.a[oi])}</span></button>`;}).join('')}</div>
+  ${P.answered?`<p class="msg ${P.picked===c?'good':'bad'}" style="margin-top:14px">${P.picked===c?'Correct!':'Not quite. The answer is '+LT[c]+'.'}</p><p class="expl">${esc(q.e)}</p>
+  <div class="acts" style="margin-top:14px"><button class="btn gold" data-act="pnext" id="pnext">${P.i+1<P.list.length?'Next question':'See results'}</button><span class="note" style="margin:0">Enter for next</span></div>`:'<p class="note">Tap an answer, or press A–D / 1–4.</p>'}
+  </div></div>`;
+};
+ACT.pans=d=>{
+  if(P.answered)return;const it=P.list[P.i],c=it.order.indexOf(0);P.picked=+d.i;P.answered=true;
+  if(P.picked===c){P.score++;if(practiceSfx)S.chime(true);}else{P.missed.push(it.q);if(practiceSfx)S.wrong(true);}
+  renderPQ();
+};
+ACT.pnext=()=>{if(!P.answered)return;P.i++;P.answered=false;if(P.i>=P.list.length)pResults();else renderPQ();};
+const pResults=()=>{
+  const n=P.list.length,pct=Math.round(P.score/n*100);
+  $('#practice').innerHTML=`<div class="wrap pwrap" style="padding-block:24px 48px"><div class="panel">
+  <h2 style="font-size:clamp(32px,6vw,52px);color:var(--gold)">${P.score} / ${n}</h2><p class="msg" style="font-size:22px;margin:6px 0 16px">${pct}% correct</p>
+  ${P.missed.length?`<h3 style="font-size:18px;color:var(--gold2);margin-bottom:8px">Review these</h3><ol class="missed">${P.missed.map(q=>`<li>${esc(q.p)}<br><small>Answer: <b style="color:#7ff0ad">${esc(q.a[0])}</b> · ${esc(q.e)}</small></li>`).join('')}</ol>`:'<p class="msg good">Perfect run. Nothing to review.</p>'}
+  <div class="acts" style="margin-top:16px">${P.missed.length?'<button class="btn gold" data-act="pretry">Retry the ones I missed</button>':''}<button class="btn" data-act="practice">Pick new topics</button><button class="btn ghost" data-act="pback">Back to game setup</button></div></div></div>`;
+  P.list=[];
+};
+ACT.pretry=()=>pBegin(P.missed.slice());
+document.addEventListener('keydown',e=>{
+  if($('#practice').hidden||!P.list.length)return;
+  if(e.target.tagName==='INPUT')return;
+  const k=e.key.toUpperCase();let i='ABCD'.indexOf(k);if(i<0)i='1234'.indexOf(k);
+  if(i>=0&&!P.answered){ACT.pans({i:String(i)});e.preventDefault();}
+  else if(e.key==='Enter'&&P.answered){ACT.pnext();e.preventDefault();}
+});
+
+/* ================= BOOT ================= */
+const start=data=>{
+  if(data&&Array.isArray(data.names)){SET.names=data.names.concat(DEFNAMES.slice(data.names.length));if(data.n)SET.n=data.n;if(data.mode)SET.mode=data.mode;}
+  $('#vol').value=prefs.vol;renderSetup();
+};
+window.claude?.hot?.snapshot?.(()=>({names:SET.names.slice(0,7),n:SET.n,mode:SET.mode}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
